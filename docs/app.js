@@ -274,8 +274,9 @@ function renderStackOptions() {
   const options = [
     `<option value="">Sem pilha definida</option>`,
     ...store.stacks.map((stack) => `
-      <option value="${escapeHtml(stack.id)}">${escapeHtml(stack.name)} - ${escapeHtml(stack.location)}</option>
-    `)
+      <option value="${escapeHtml(stack.id)}">${escapeHtml(stack.name)}${stack.location ? ` - ${escapeHtml(stack.location)}` : ""}</option>
+    `),
+    `<option value="__new_stack">Criar nova pilha personalizada...</option>`
   ].join("");
 
   byId("stackFilter").innerHTML = `<option value="">Todas as pilhas</option>${store.stacks
@@ -319,7 +320,7 @@ function renderBooks() {
                 <div class="meta">
                   ${book.code ? `<span class="pill code">${escapeHtml(book.code)}</span>` : ""}
                   <span class="pill">${stack ? escapeHtml(stack.name) : "Sem pilha"}</span>
-                  ${stack ? `<span class="pill">${escapeHtml(stack.location)}</span>` : ""}
+                  ${stack?.location ? `<span class="pill">${escapeHtml(stack.location)}</span>` : ""}
                   ${(book.tags || []).map((tag) => `<span class="pill">${escapeHtml(tag)}</span>`).join("")}
                 </div>
                 ${book.notes ? `<p class="notes">${escapeHtml(book.notes)}</p>` : ""}
@@ -353,7 +354,7 @@ function renderStacks() {
                   <h4>${escapeHtml(stack.name)}</h4>
                   <span class="count">${count} livro${count === 1 ? "" : "s"}</span>
                 </div>
-                <p>${escapeHtml(stack.location)}</p>
+                <p>${escapeHtml(stack.location || "Local fisico nao informado")}</p>
                 ${stack.description ? `<p class="notes">${escapeHtml(stack.description)}</p>` : ""}
                 <div class="meta">
                   ${(stack.themes || []).map((theme) => `<span class="pill">${escapeHtml(theme)}</span>`).join("")}
@@ -523,6 +524,7 @@ function closeDialog(id) {
 function openBookDialog(book = null, code = "") {
   const form = byId("bookForm");
   form.reset();
+  byId("newStackFields").hidden = true;
   byId("bookDialogTitle").textContent = book ? "Editar livro" : "Cadastrar livro";
   form.elements.id.value = book?.id || "";
   form.elements.title.value = book?.title || "";
@@ -579,12 +581,38 @@ function openLoanDialog() {
 function saveBook(form) {
   const id = form.elements.id.value || uid("book");
   const existing = bookById(id);
+  let stackId = form.elements.stackId.value;
+
+  if (stackId === "__new_stack") {
+    const stackName = form.elements.newStackName.value.trim();
+    const stackLocation = form.elements.newStackLocation.value.trim();
+
+    if (!stackName) {
+      showToast("Informe o nome personalizado da pilha.");
+      return;
+    }
+
+    const stack = {
+      id: uid("stack"),
+      name: stackName,
+      location: stackLocation,
+      themes: [],
+      description: "",
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    };
+
+    store.stacks.unshift(stack);
+    stackId = stack.id;
+    addActivity(`Pilha criada: ${stack.name}`);
+  }
+
   const book = {
     id,
     title: form.elements.title.value.trim(),
     author: form.elements.author.value.trim(),
     code: form.elements.code.value.trim(),
-    stackId: form.elements.stackId.value,
+    stackId,
     status: form.elements.status.value,
     tags: splitList(form.elements.tags.value),
     notes: form.elements.notes.value.trim(),
@@ -848,6 +876,10 @@ function bindEvents() {
   byId("statusFilter").addEventListener("change", (event) => {
     state.status = event.target.value;
     renderBooks();
+  });
+
+  byId("bookForm").elements.stackId.addEventListener("change", (event) => {
+    byId("newStackFields").hidden = event.target.value !== "__new_stack";
   });
 
   document.addEventListener("click", (event) => {

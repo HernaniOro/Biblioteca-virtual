@@ -188,6 +188,16 @@
           <span>Pilha fisica</span>
           <select name="stackId"></select>
         </label>
+        <div id="newStackFields" class="nested-fields span-2" hidden>
+          <label class="field">
+            <span>Nome da nova pilha</span>
+            <input name="newStackName" autocomplete="off" placeholder="Nome personalizado">
+          </label>
+          <label class="field">
+            <span>Local fisico</span>
+            <input name="newStackLocation" autocomplete="off" placeholder="Estante, prateleira, sala ou caixa">
+          </label>
+        </div>
         <label class="field">
           <span>Status</span>
           <select name="status">
@@ -322,7 +332,7 @@
         </label>
         <label class="field">
           <span>Local fisico</span>
-          <input name="location" required autocomplete="off" placeholder="Estante A / Prateleira 1">
+          <input name="location" autocomplete="off" placeholder="Estante, prateleira, sala ou caixa">
         </label>
         <label class="field span-2">
           <span>Temas sugeridos</span>
