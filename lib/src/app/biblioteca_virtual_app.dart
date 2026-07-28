@@ -10,7 +10,7 @@ class BibliotecaVirtualApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final repository = InMemoryLibraryRepository.seeded();
+    final repository = InMemoryLibraryRepository.empty();
     final overview = LibraryOverview(repository);
 
     return MaterialApp(

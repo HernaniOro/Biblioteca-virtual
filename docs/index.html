@@ -8,74 +8,339 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <header class="topbar">
-    <div>
-      <p class="eyebrow">Tissage</p>
-      <h1>Biblioteca Virtual</h1>
-    </div>
-    <nav aria-label="Secoes da biblioteca">
-      <button class="tab is-active" type="button" data-view="overview">Resumo</button>
-      <button class="tab" type="button" data-view="catalog">Catalogo</button>
-      <button class="tab" type="button" data-view="stacks">Pilhas</button>
-      <button class="tab" type="button" data-view="loans">Emprestimos</button>
-      <button class="tab" type="button" data-view="wishlist">Wishlist</button>
-    </nav>
-  </header>
-
-  <main>
-    <section class="toolbar" aria-label="Filtros">
-      <label for="search">Buscar</label>
-      <input id="search" type="search" placeholder="Titulo, autor, pilha, tag ou pessoa">
-      <select id="stackFilter" aria-label="Filtrar por pilha">
-        <option value="">Todas as pilhas</option>
-      </select>
-      <select id="availabilityFilter" aria-label="Filtrar por disponibilidade">
-        <option value="">Todos os status</option>
-        <option value="available">Disponiveis</option>
-        <option value="loaned">Emprestados</option>
-      </select>
-    </section>
-
-    <section id="overview" class="view is-active" aria-labelledby="overview-title">
-      <div class="section-heading">
-        <h2 id="overview-title">Resumo operacional</h2>
-        <p>Base navegavel para catalogo, pilhas fisicas, controle de emprestimos e wishlist.</p>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-mark">BV</span>
+        <div>
+          <p>Tissage</p>
+          <h1>Biblioteca Virtual</h1>
+        </div>
       </div>
-      <div id="metrics" class="metrics" aria-live="polite"></div>
-    </section>
-
-    <section id="catalog" class="view" aria-labelledby="catalog-title">
-      <div class="section-heading">
-        <h2 id="catalog-title">Catalogo de livros</h2>
-        <p>Tags sao independentes da localizacao fisica por pilhas.</p>
+      <nav class="nav" aria-label="Navegacao principal">
+        <button class="nav-item is-active" type="button" data-view="overview">Resumo</button>
+        <button class="nav-item" type="button" data-view="catalog">Catalogo</button>
+        <button class="nav-item" type="button" data-view="scanner">QR mobile</button>
+        <button class="nav-item" type="button" data-view="loans">Emprestimos</button>
+        <button class="nav-item" type="button" data-view="wishlist">Wishlist</button>
+        <button class="nav-item" type="button" data-view="stacks">Pilhas</button>
+      </nav>
+      <div class="storage-note">
+        <strong>Dados locais</strong>
+        <span>As alteracoes ficam salvas neste navegador.</span>
       </div>
-      <div id="books" class="grid"></div>
-    </section>
+    </aside>
 
-    <section id="stacks" class="view" aria-labelledby="stacks-title">
-      <div class="section-heading">
-        <h2 id="stacks-title">Pilhas fisicas</h2>
-        <p>Organizacao preparada para sugerir a melhor pilha por IA no futuro.</p>
-      </div>
-      <div id="stacksList" class="grid"></div>
-    </section>
+    <main class="content">
+      <header class="page-header">
+        <div>
+          <p class="eyebrow">Operacao da biblioteca</p>
+          <h2 id="viewTitle">Resumo</h2>
+        </div>
+        <div class="actions">
+          <button class="button ghost" type="button" id="exportData">Exportar</button>
+          <button class="button secondary" type="button" id="openWishlistDialog">Novo desejo</button>
+          <button class="button primary" type="button" id="openBookDialog">Cadastrar livro</button>
+        </div>
+      </header>
 
-    <section id="loans" class="view" aria-labelledby="loans-title">
-      <div class="section-heading">
-        <h2 id="loans-title">Emprestimos</h2>
-        <p>Controle para pessoas internas da Tissage e contatos externos.</p>
-      </div>
-      <div id="loansList" class="table-wrap"></div>
-    </section>
+      <section class="toolbar" aria-label="Filtros do catalogo">
+        <label class="field search-field" for="search">
+          <span>Busca rapida</span>
+          <input id="search" type="search" placeholder="Titulo, autor, codigo, tag, pilha ou pessoa">
+        </label>
+        <label class="field" for="stackFilter">
+          <span>Pilha</span>
+          <select id="stackFilter"></select>
+        </label>
+        <label class="field" for="statusFilter">
+          <span>Status</span>
+          <select id="statusFilter">
+            <option value="">Todos</option>
+            <option value="available">Disponivel</option>
+            <option value="loaned">Emprestado</option>
+            <option value="reserved">Reservado</option>
+          </select>
+        </label>
+      </section>
 
-    <section id="wishlist" class="view" aria-labelledby="wishlist-title">
-      <div class="section-heading">
-        <h2 id="wishlist-title">Wishlist</h2>
-        <p>Fila inicial de livros desejados para proximas aquisicoes.</p>
+      <section id="overview" class="view is-active">
+        <div id="metrics" class="metrics"></div>
+        <div class="split">
+          <section class="panel">
+            <div class="panel-heading">
+              <h3>Proximas acoes</h3>
+            </div>
+            <div id="nextActions" class="action-list"></div>
+          </section>
+          <section class="panel">
+            <div class="panel-heading">
+              <h3>Atividade recente</h3>
+            </div>
+            <div id="recentActivity" class="activity-list"></div>
+          </section>
+        </div>
+      </section>
+
+      <section id="catalog" class="view">
+        <div class="section-heading">
+          <div>
+            <h3>Catalogo</h3>
+            <p>Cadastre livros pelo PC, organize por pilha fisica e mantenha tags independentes.</p>
+          </div>
+          <button class="button primary" type="button" data-open-book>Cadastrar livro</button>
+        </div>
+        <div id="booksList" class="records"></div>
+      </section>
+
+      <section id="scanner" class="view">
+        <div class="section-heading">
+          <div>
+            <h3>Leitor de QR code</h3>
+            <p>Use no celular para localizar um livro pelo codigo ou iniciar o cadastro quando ele ainda nao existir.</p>
+          </div>
+        </div>
+        <div class="scanner-layout">
+          <section class="scanner-card">
+            <video id="qrVideo" playsinline muted></video>
+            <div id="scannerState" class="scanner-state">Camera ainda nao iniciada.</div>
+            <div class="actions">
+              <button class="button primary" type="button" id="startScanner">Abrir camera</button>
+              <button class="button ghost" type="button" id="stopScanner">Parar</button>
+            </div>
+          </section>
+          <section class="panel">
+            <div class="panel-heading">
+              <h3>Fallback manual</h3>
+            </div>
+            <p class="muted">Se o navegador nao permitir camera ou BarcodeDetector, digite o codigo impresso no QR.</p>
+            <form id="manualCodeForm" class="inline-form">
+              <label class="field" for="manualCode">
+                <span>Codigo do livro</span>
+                <input id="manualCode" name="manualCode" autocomplete="off" placeholder="Ex.: BV-ENG-001">
+              </label>
+              <button class="button secondary" type="submit">Usar codigo</button>
+            </form>
+            <div id="scanResult" class="scan-result"></div>
+          </section>
+        </div>
+      </section>
+
+      <section id="loans" class="view">
+        <div class="section-heading">
+          <div>
+            <h3>Emprestimos</h3>
+            <p>Registre retiradas para pessoas internas da Tissage ou contatos externos.</p>
+          </div>
+          <button class="button primary" type="button" id="openLoanDialog">Novo emprestimo</button>
+        </div>
+        <div id="loansList" class="table-wrap"></div>
+      </section>
+
+      <section id="wishlist" class="view">
+        <div class="section-heading">
+          <div>
+            <h3>Wishlist</h3>
+            <p>Priorize proximas aquisicoes, marque itens comprados e arquive o que nao faz mais sentido.</p>
+          </div>
+          <button class="button primary" type="button" data-open-wishlist>Novo desejo</button>
+        </div>
+        <div id="wishlistList" class="records wishlist-grid"></div>
+      </section>
+
+      <section id="stacks" class="view">
+        <div class="section-heading">
+          <div>
+            <h3>Pilhas fisicas</h3>
+            <p>Configure a organizacao real da biblioteca. Essa estrutura e separada das tags dos livros.</p>
+          </div>
+          <button class="button primary" type="button" id="openStackDialog">Nova pilha</button>
+        </div>
+        <div id="stacksList" class="records stack-grid"></div>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="bookDialog" class="modal">
+    <form id="bookForm" method="dialog" class="modal-card">
+      <header>
+        <div>
+          <p class="eyebrow">Catalogo</p>
+          <h3 id="bookDialogTitle">Cadastrar livro</h3>
+        </div>
+        <button class="icon-button" type="button" data-close-dialog="bookDialog" aria-label="Fechar">x</button>
+      </header>
+      <input type="hidden" name="id">
+      <div class="form-grid">
+        <label class="field span-2">
+          <span>Titulo</span>
+          <input name="title" required autocomplete="off">
+        </label>
+        <label class="field">
+          <span>Autor</span>
+          <input name="author" autocomplete="off">
+        </label>
+        <label class="field">
+          <span>Codigo / QR</span>
+          <input name="code" autocomplete="off" placeholder="BV-001">
+        </label>
+        <label class="field">
+          <span>Pilha fisica</span>
+          <select name="stackId"></select>
+        </label>
+        <label class="field">
+          <span>Status</span>
+          <select name="status">
+            <option value="available">Disponivel</option>
+            <option value="loaned">Emprestado</option>
+            <option value="reserved">Reservado</option>
+          </select>
+        </label>
+        <label class="field span-2">
+          <span>Tags / categorias</span>
+          <input name="tags" autocomplete="off" placeholder="produto, lideranca, arquitetura">
+        </label>
+        <label class="field span-2">
+          <span>Observacoes</span>
+          <textarea name="notes" rows="3"></textarea>
+        </label>
       </div>
-      <div id="wishlistList" class="grid"></div>
-    </section>
-  </main>
+      <footer>
+        <button class="button ghost" type="button" data-close-dialog="bookDialog">Cancelar</button>
+        <button class="button primary" type="submit">Salvar livro</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="wishlistDialog" class="modal">
+    <form id="wishlistForm" method="dialog" class="modal-card">
+      <header>
+        <div>
+          <p class="eyebrow">Wishlist</p>
+          <h3 id="wishlistDialogTitle">Novo desejo</h3>
+        </div>
+        <button class="icon-button" type="button" data-close-dialog="wishlistDialog" aria-label="Fechar">x</button>
+      </header>
+      <input type="hidden" name="id">
+      <div class="form-grid">
+        <label class="field span-2">
+          <span>Livro desejado</span>
+          <input name="title" required autocomplete="off">
+        </label>
+        <label class="field">
+          <span>Autor</span>
+          <input name="author" autocomplete="off">
+        </label>
+        <label class="field">
+          <span>Prioridade</span>
+          <select name="priority">
+            <option value="Alta">Alta</option>
+            <option value="Media">Media</option>
+            <option value="Baixa">Baixa</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Status</span>
+          <select name="status">
+            <option value="wanted">Desejado</option>
+            <option value="researching">Pesquisando</option>
+            <option value="purchased">Comprado</option>
+            <option value="archived">Arquivado</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Solicitante</span>
+          <input name="requestedBy" autocomplete="off">
+        </label>
+        <label class="field span-2">
+          <span>Contexto</span>
+          <textarea name="reason" rows="3" placeholder="Por que esse livro importa?"></textarea>
+        </label>
+      </div>
+      <footer>
+        <button class="button ghost" type="button" data-close-dialog="wishlistDialog">Cancelar</button>
+        <button class="button primary" type="submit">Salvar desejo</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="loanDialog" class="modal">
+    <form id="loanForm" method="dialog" class="modal-card">
+      <header>
+        <div>
+          <p class="eyebrow">Emprestimos</p>
+          <h3>Novo emprestimo</h3>
+        </div>
+        <button class="icon-button" type="button" data-close-dialog="loanDialog" aria-label="Fechar">x</button>
+      </header>
+      <div class="form-grid">
+        <label class="field span-2">
+          <span>Livro</span>
+          <select name="bookId" required></select>
+        </label>
+        <label class="field">
+          <span>Pessoa</span>
+          <input name="borrowerName" required autocomplete="off">
+        </label>
+        <label class="field">
+          <span>Tipo</span>
+          <select name="borrowerType">
+            <option value="internal">Interna Tissage</option>
+            <option value="external">Externa</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Contato</span>
+          <input name="contact" autocomplete="off" placeholder="Email, Slack ou telefone">
+        </label>
+        <label class="field">
+          <span>Devolucao prevista</span>
+          <input name="dueAt" type="date" required>
+        </label>
+      </div>
+      <footer>
+        <button class="button ghost" type="button" data-close-dialog="loanDialog">Cancelar</button>
+        <button class="button primary" type="submit">Registrar emprestimo</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="stackDialog" class="modal">
+    <form id="stackForm" method="dialog" class="modal-card">
+      <header>
+        <div>
+          <p class="eyebrow">Organizacao fisica</p>
+          <h3 id="stackDialogTitle">Nova pilha</h3>
+        </div>
+        <button class="icon-button" type="button" data-close-dialog="stackDialog" aria-label="Fechar">x</button>
+      </header>
+      <input type="hidden" name="id">
+      <div class="form-grid">
+        <label class="field">
+          <span>Nome da pilha</span>
+          <input name="name" required autocomplete="off">
+        </label>
+        <label class="field">
+          <span>Local fisico</span>
+          <input name="location" required autocomplete="off" placeholder="Estante A / Prateleira 1">
+        </label>
+        <label class="field span-2">
+          <span>Temas sugeridos</span>
+          <input name="themes" autocomplete="off" placeholder="produto, estrategia, discovery">
+        </label>
+        <label class="field span-2">
+          <span>Descricao</span>
+          <textarea name="description" rows="3"></textarea>
+        </label>
+      </div>
+      <footer>
+        <button class="button ghost" type="button" data-close-dialog="stackDialog">Cancelar</button>
+        <button class="button primary" type="submit">Salvar pilha</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="app.js"></script>
 </body>

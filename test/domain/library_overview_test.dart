@@ -3,20 +3,20 @@ import 'package:biblioteca_virtual/src/domain/use_cases/library_overview.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('loads summary from seeded library data', () async {
-    final repository = InMemoryLibraryRepository.seeded();
+  test('loads empty summary when the user has not registered data yet', () async {
+    final repository = InMemoryLibraryRepository.empty();
     final overview = LibraryOverview(repository);
 
     final summary = await overview.loadSummary(
       at: DateTime(2026, 7, 28),
     );
 
-    expect(summary.totalBooks, 3);
-    expect(summary.availableBooks, 2);
-    expect(summary.loanedBooks, 1);
-    expect(summary.totalStacks, 3);
-    expect(summary.totalTags, 3);
-    expect(summary.activeLoans, 1);
-    expect(summary.wishlistItems, 1);
+    expect(summary.totalBooks, 0);
+    expect(summary.availableBooks, 0);
+    expect(summary.loanedBooks, 0);
+    expect(summary.totalStacks, 0);
+    expect(summary.totalTags, 0);
+    expect(summary.activeLoans, 0);
+    expect(summary.wishlistItems, 0);
   });
 }

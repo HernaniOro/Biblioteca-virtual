@@ -21,102 +21,14 @@ class InMemoryLibraryRepository implements LibraryRepository {
         _borrowers = borrowers,
         _wishlist = wishlist;
 
-  factory InMemoryLibraryRepository.seeded() {
-    final now = DateTime.now();
-
-    return InMemoryLibraryRepository(
-      stacks: const [
-        PhysicalStack(
-          id: 'stack-product',
-          name: 'Produto e Estrategia',
-          location: 'Estante A / Prateleira 1',
-          suggestedThemes: ['produto', 'discovery', 'estrategia'],
-        ),
-        PhysicalStack(
-          id: 'stack-engineering',
-          name: 'Engenharia',
-          location: 'Estante B / Prateleira 2',
-          suggestedThemes: ['arquitetura', 'software', 'dados'],
-        ),
-        PhysicalStack(
-          id: 'stack-culture',
-          name: 'Cultura e Gestao',
-          location: 'Estante C / Prateleira 1',
-          suggestedThemes: ['lideranca', 'pessoas', 'operacoes'],
-        ),
-      ],
-      books: const [
-        Book(
-          id: 'book-inspired',
-          title: 'Inspired',
-          author: 'Marty Cagan',
-          physicalStackId: 'stack-product',
-          tags: ['produto', 'discovery'],
-        ),
-        Book(
-          id: 'book-clean-architecture',
-          title: 'Clean Architecture',
-          author: 'Robert C. Martin',
-          physicalStackId: 'stack-engineering',
-          tags: ['arquitetura', 'software'],
-          availability: BookAvailability.loaned,
-        ),
-        Book(
-          id: 'book-team-topologies',
-          title: 'Team Topologies',
-          author: 'Matthew Skelton e Manuel Pais',
-          physicalStackId: 'stack-culture',
-          tags: ['times', 'organizacao'],
-        ),
-      ],
-      tags: const [
-        Tag(
-          id: 'tag-product',
-          name: 'Produto',
-        ),
-        Tag(
-          id: 'tag-software',
-          name: 'Software',
-        ),
-        Tag(
-          id: 'tag-leadership',
-          name: 'Lideranca',
-        ),
-      ],
-      borrowers: const [
-        Borrower(
-          id: 'borrower-internal',
-          name: 'Pessoa interna Tissage',
-          type: BorrowerType.internal,
-          email: 'interno@tissage.com.br',
-          organization: 'Tissage',
-        ),
-        Borrower(
-          id: 'borrower-external',
-          name: 'Pessoa parceira externa',
-          type: BorrowerType.external,
-          organization: 'Parceiro',
-        ),
-      ],
-      loans: [
-        Loan(
-          id: 'loan-clean-architecture',
-          bookId: 'book-clean-architecture',
-          borrowerId: 'borrower-internal',
-          loanedAt: now.subtract(const Duration(days: 7)),
-          dueAt: now.add(const Duration(days: 7)),
-        ),
-      ],
-      wishlist: const [
-        WishlistItem(
-          id: 'wishlist-ai-engineering',
-          title: 'AI Engineering',
-          author: 'Chip Huyen',
-          requestedBy: 'Time de Produto',
-          reason: 'Apoiar evolucao futura de sugestoes por IA.',
-          priority: WishlistPriority.high,
-        ),
-      ],
+  factory InMemoryLibraryRepository.empty() {
+    return const InMemoryLibraryRepository(
+      books: [],
+      stacks: [],
+      tags: [],
+      loans: [],
+      borrowers: [],
+      wishlist: [],
     );
   }
 

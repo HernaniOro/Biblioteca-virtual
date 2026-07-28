@@ -45,8 +45,19 @@ O codigo de produto esta em `lib/` e pode ser preservado ao gerar os runners.
 
 ## Preview web
 
-A pasta `docs/` contem uma versao web estatica e navegavel para publicacao
-imediata no GitHub Pages enquanto o app Flutter evolui.
+A pasta `docs/` contem uma versao web local-first e navegavel para publicacao
+imediata. Ela inicia vazia, sem dados de demonstracao, e persiste no navegador
+apenas os livros, pilhas, emprestimos e itens de wishlist cadastrados pelo
+usuario.
+
+Fluxos disponiveis:
+
+- cadastro manual de livros pelo PC
+- wishlist editavel
+- pilhas fisicas configuraveis
+- controle simples de emprestimos
+- leitura de QR code no mobile quando o navegador suporta camera e
+  `BarcodeDetector`, com fallback manual por codigo
 
 Para testar localmente:
 
