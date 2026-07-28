@@ -182,7 +182,10 @@
         </label>
         <label class="field">
           <span>Codigo / QR</span>
-          <input name="code" autocomplete="off" placeholder="BV-001">
+          <div class="input-action">
+            <input name="code" autocomplete="off" placeholder="ISBN ou codigo interno">
+            <button class="button secondary compact" type="button" id="lookupBookCode">Buscar ISBN</button>
+          </div>
         </label>
         <label class="field">
           <span>Pilha fisica</span>

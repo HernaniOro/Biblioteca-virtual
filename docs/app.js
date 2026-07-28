@@ -100,6 +100,16 @@ function splitList(value = "") {
     .filter(Boolean);
 }
 
+function cleanIsbn(value = "") {
+  return value.replace(/[^0-9Xx]/g, "").toUpperCase();
+}
+
+function isLikelyIsbn(value = "") {
+  const isbn = cleanIsbn(value);
+
+  return isbn.length === 10 || isbn.length === 13;
+}
+
 function normalize(value = "") {
   return value
     .toLowerCase()
@@ -161,6 +171,80 @@ function showToast(message) {
   toast.textContent = message;
   toast.classList.add("is-visible");
   window.setTimeout(() => toast.classList.remove("is-visible"), 2600);
+}
+
+async function lookupBookByCode() {
+  const form = byId("bookForm");
+  const code = form.elements.code.value.trim();
+  const isbn = cleanIsbn(code);
+
+  if (!isLikelyIsbn(isbn)) {
+    showToast("Use um ISBN-10 ou ISBN-13 para buscar informacoes automaticamente.");
+    return;
+  }
+
+  const button = byId("lookupBookCode");
+  const originalLabel = button.textContent;
+  button.disabled = true;
+  button.textContent = "Buscando...";
+
+  try {
+    const bookResponse = await fetch(`https://openlibrary.org/isbn/${isbn}.json`);
+
+    if (!bookResponse.ok) {
+      showToast("ISBN nao encontrado em base publica. Voce pode preencher manualmente.");
+      return;
+    }
+
+    const book = await bookResponse.json();
+    const authorNames = await lookupAuthors(book.authors || []);
+
+    if (!form.elements.title.value && book.title) {
+      form.elements.title.value = book.title;
+    }
+
+    if (!form.elements.author.value && authorNames.length) {
+      form.elements.author.value = authorNames.join(", ");
+    }
+
+    const notes = [
+      book.publish_date ? `Publicacao: ${book.publish_date}` : "",
+      book.number_of_pages ? `Paginas: ${book.number_of_pages}` : "",
+      book.publishers?.length ? `Editora: ${book.publishers.join(", ")}` : ""
+    ].filter(Boolean);
+
+    if (!form.elements.notes.value && notes.length) {
+      form.elements.notes.value = notes.join("\n");
+    }
+
+    showToast("Informacoes encontradas e preenchidas.");
+  } catch {
+    showToast("Nao foi possivel consultar agora. Preencha manualmente ou tente depois.");
+  } finally {
+    button.disabled = false;
+    button.textContent = originalLabel;
+  }
+}
+
+async function lookupAuthors(authors) {
+  const authorKeys = authors
+    .map((author) => author.key)
+    .filter(Boolean)
+    .slice(0, 4);
+
+  const responses = await Promise.allSettled(
+    authorKeys.map((key) => fetch(`https://openlibrary.org${key}.json`))
+  );
+
+  const payloads = await Promise.all(
+    responses
+      .filter((result) => result.status === "fulfilled" && result.value.ok)
+      .map((result) => result.value.json())
+  );
+
+  return payloads
+    .map((author) => author.name)
+    .filter(Boolean);
 }
 
 function switchView(view) {
@@ -993,6 +1077,7 @@ function bindEvents() {
   byId("startScanner").addEventListener("click", startScanner);
   byId("stopScanner").addEventListener("click", stopScanner);
   byId("exportData").addEventListener("click", exportData);
+  byId("lookupBookCode").addEventListener("click", lookupBookByCode);
 }
 
 bindEvents();

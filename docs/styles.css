@@ -264,6 +264,12 @@ textarea {
   color: var(--text);
 }
 
+.input-action {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
 textarea {
   resize: vertical;
 }
@@ -667,6 +673,7 @@ tr:last-child td {
   .toolbar,
   .form-grid,
   .nested-fields,
+  .input-action,
   .metrics,
   .wishlist-grid,
   .stack-grid {
