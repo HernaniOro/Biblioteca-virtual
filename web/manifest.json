@@ -1,0 +1,8 @@
+{
+  "name": "Biblioteca Virtual",
+  "short_name": "Biblioteca",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#F7F7F4",
+  "theme_color": "#33658A"
+}
