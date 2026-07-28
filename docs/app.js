@@ -44,8 +44,10 @@ const state = {
   scanner: {
     stream: null,
     detector: null,
+    engine: "",
     running: false,
-    lastValue: ""
+    lastValue: "",
+    canvas: document.createElement("canvas")
   }
 };
 
@@ -1103,13 +1105,20 @@ async function startScanner() {
     return;
   }
 
-  if (!("BarcodeDetector" in window)) {
-    renderScannerHint("Este navegador nao tem BarcodeDetector. Use o fallback manual.", "warning");
+  if (!("BarcodeDetector" in window) && typeof jsQR !== "function") {
+    renderScannerHint("Leitor automatico indisponivel neste navegador. Use o codigo manual.", "warning");
     return;
   }
 
   try {
-    state.scanner.detector = new BarcodeDetector({ formats: ["qr_code"] });
+    if ("BarcodeDetector" in window) {
+      state.scanner.detector = new BarcodeDetector({ formats: ["qr_code"] });
+      state.scanner.engine = "BarcodeDetector";
+    } else {
+      state.scanner.detector = null;
+      state.scanner.engine = "jsQR";
+    }
+
     state.scanner.stream = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: "environment" },
       audio: false
@@ -1117,7 +1126,7 @@ async function startScanner() {
     byId("qrVideo").srcObject = state.scanner.stream;
     await byId("qrVideo").play();
     state.scanner.running = true;
-    renderScannerHint("Camera ativa. Aponte para o QR do livro.", "success");
+    renderScannerHint(`Camera ativa via ${state.scanner.engine}. Aponte para o QR do livro.`, "success");
     scanLoop();
   } catch {
     renderScannerHint("Nao foi possivel abrir a camera. Verifique permissoes ou use o codigo manual.", "warning");
@@ -1133,19 +1142,22 @@ function stopScanner() {
   }
 
   byId("qrVideo").srcObject = null;
+  state.scanner.detector = null;
+  state.scanner.engine = "";
   renderScannerHint("Camera parada.", "");
 }
 
 async function scanLoop() {
-  if (!state.scanner.running || !state.scanner.detector) {
+  if (!state.scanner.running) {
     return;
   }
 
   try {
-    const codes = await state.scanner.detector.detect(byId("qrVideo"));
+    const value = state.scanner.detector
+      ? await scanWithBarcodeDetector()
+      : scanWithJsQr();
 
-    if (codes.length > 0) {
-      const value = codes[0].rawValue.trim();
+    if (value) {
       state.scanner.lastValue = value;
       renderScanResult(value);
       renderScannerHint(`Codigo lido: ${value}`, "success");
@@ -1157,6 +1169,33 @@ async function scanLoop() {
   }
 
   requestAnimationFrame(scanLoop);
+}
+
+async function scanWithBarcodeDetector() {
+  const codes = await state.scanner.detector.detect(byId("qrVideo"));
+
+  return codes[0]?.rawValue?.trim() || "";
+}
+
+function scanWithJsQr() {
+  const video = byId("qrVideo");
+
+  if (!video.videoWidth || !video.videoHeight || typeof jsQR !== "function") {
+    return "";
+  }
+
+  const canvas = state.scanner.canvas;
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  context.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+  const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
+  const code = jsQR(imageData.data, imageData.width, imageData.height, {
+    inversionAttempts: "dontInvert"
+  });
+
+  return code?.data?.trim() || "";
 }
 
 function exportData() {
