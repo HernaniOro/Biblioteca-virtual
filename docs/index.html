@@ -283,10 +283,11 @@
       <header>
         <div>
           <p class="eyebrow">Emprestimos</p>
-          <h3>Novo emprestimo</h3>
+          <h3 id="loanDialogTitle">Novo emprestimo</h3>
         </div>
         <button class="icon-button" type="button" data-close-dialog="loanDialog" aria-label="Fechar">x</button>
       </header>
+      <input type="hidden" name="id">
       <div class="form-grid">
         <label class="field span-2">
           <span>Livro</span>
@@ -314,7 +315,7 @@
       </div>
       <footer>
         <button class="button ghost" type="button" data-close-dialog="loanDialog">Cancelar</button>
-        <button class="button primary" type="submit">Registrar emprestimo</button>
+        <button class="button primary" type="submit" id="loanSubmitButton">Registrar emprestimo</button>
       </footer>
     </form>
   </dialog>

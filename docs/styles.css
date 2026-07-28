@@ -175,7 +175,8 @@ button {
 
 .actions,
 .record-actions,
-.meta {
+.meta,
+.table-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;

@@ -565,8 +565,10 @@ function renderStackOptions() {
   });
 }
 
-function renderBookOptions() {
-  const availableBooks = store.books.filter((book) => book.status !== "loaned");
+function renderBookOptions(selectedBookId = "") {
+  const availableBooks = store.books.filter(
+    (book) => book.status !== "loaned" || book.id === selectedBookId
+  );
   const select = document.querySelector('#loanForm select[name="bookId"]');
 
   select.innerHTML = availableBooks.length
@@ -678,7 +680,12 @@ function renderLoans() {
                   <td>${loan.borrowerType === "internal" ? "Interna Tissage" : "Externa"}</td>
                   <td>${escapeHtml(loan.contact || "-")}</td>
                   <td><span class="status ${overdue ? "overdue" : "available"}">${formatDate(loan.dueAt)}</span></td>
-                  <td><button class="button ghost compact" type="button" data-return-loan="${loan.id}">Devolver</button></td>
+                  <td>
+                    <div class="table-actions">
+                      <button class="button ghost compact" type="button" data-edit-loan="${loan.id}">Editar</button>
+                      <button class="button ghost compact" type="button" data-return-loan="${loan.id}">Devolver</button>
+                    </div>
+                  </td>
                 </tr>
               `;
             })
@@ -839,18 +846,32 @@ function openStackDialog(stack = null) {
   openDialog("stackDialog");
 }
 
-function openLoanDialog() {
-  if (!store.books.some((book) => book.status !== "loaned")) {
+function openLoanDialog(loan = null) {
+  if (!loan && !store.books.some((book) => book.status !== "loaned")) {
     showToast("Cadastre um livro disponivel antes de registrar emprestimo.");
     return;
   }
 
   const form = byId("loanForm");
   form.reset();
-  const dueAt = new Date();
-  dueAt.setDate(dueAt.getDate() + 14);
-  form.elements.dueAt.value = dueAt.toISOString().slice(0, 10);
-  renderBookOptions();
+  byId("loanDialogTitle").textContent = loan ? "Editar emprestimo" : "Novo emprestimo";
+  byId("loanSubmitButton").textContent = loan ? "Salvar emprestimo" : "Registrar emprestimo";
+  renderBookOptions(loan?.bookId || "");
+
+  if (loan) {
+    form.elements.id.value = loan.id;
+    form.elements.bookId.value = loan.bookId;
+    form.elements.borrowerName.value = loan.borrowerName;
+    form.elements.borrowerType.value = loan.borrowerType;
+    form.elements.contact.value = loan.contact || "";
+    form.elements.dueAt.value = loan.dueAt;
+  } else {
+    const dueAt = new Date();
+    dueAt.setDate(dueAt.getDate() + 14);
+    form.elements.id.value = "";
+    form.elements.dueAt.value = dueAt.toISOString().slice(0, 10);
+  }
+
   openDialog("loanDialog");
 }
 
@@ -967,6 +988,7 @@ function saveStack(form) {
 }
 
 function saveLoan(form) {
+  const existing = store.loans.find((loan) => loan.id === form.elements.id.value);
   const book = bookById(form.elements.bookId.value);
 
   if (!book) {
@@ -975,26 +997,42 @@ function saveLoan(form) {
   }
 
   const loan = {
-    id: uid("loan"),
+    id: existing?.id || uid("loan"),
     bookId: book.id,
     borrowerName: form.elements.borrowerName.value.trim(),
     borrowerType: form.elements.borrowerType.value,
     contact: form.elements.contact.value.trim(),
-    loanedAt: todayISO(),
+    loanedAt: existing?.loanedAt || todayISO(),
     dueAt: form.elements.dueAt.value,
-    status: "active",
-    createdAt: new Date().toISOString()
+    status: existing?.status || "active",
+    createdAt: existing?.createdAt || new Date().toISOString(),
+    updatedAt: new Date().toISOString()
   };
 
-  store.loans.unshift(loan);
+  if (existing) {
+    store.loans = store.loans.map((item) => (item.id === existing.id ? loan : item));
+  } else {
+    store.loans.unshift(loan);
+  }
+
   store.books = store.books.map((item) =>
-    item.id === book.id ? { ...item, status: "loaned", updatedAt: new Date().toISOString() } : item
+    item.id === book.id || item.id === existing?.bookId
+      ? {
+          ...item,
+          status: item.id === book.id ? "loaned" : "available",
+          updatedAt: new Date().toISOString()
+        }
+      : item
   );
-  addActivity(`Emprestimo registrado: ${book.title}`);
+  addActivity(
+    existing
+      ? `Emprestimo atualizado: ${book.title} para ${loan.borrowerName}`
+      : `Emprestimo registrado: ${book.title} para ${loan.borrowerName}`
+  );
   saveStore();
   render();
   closeDialog("loanDialog");
-  showToast("Emprestimo registrado.");
+  showToast(existing ? "Emprestimo atualizado." : "Emprestimo registrado.");
 }
 
 function deleteBook(id) {
@@ -1211,6 +1249,10 @@ function bindEvents() {
 
     if (target.dataset.promoteWishlist) {
       promoteWishlist(target.dataset.promoteWishlist);
+    }
+
+    if (target.dataset.editLoan) {
+      openLoanDialog(store.loans.find((loan) => loan.id === target.dataset.editLoan));
     }
 
     if (target.dataset.returnLoan) {
