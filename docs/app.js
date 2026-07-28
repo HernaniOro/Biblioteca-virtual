@@ -11,7 +11,7 @@ const emptyStore = {
 const viewTitles = {
   overview: "Resumo",
   catalog: "Catalogo",
-  scanner: "QR mobile",
+  scanner: "Codigo de barras",
   loans: "Emprestimos",
   wishlist: "Wishlist",
   stacks: "Pilhas"
@@ -36,6 +36,19 @@ const lookupSources = [
   "Internet Archive"
 ];
 
+const detectorBarcodeFormats = [
+  "ean_13",
+  "ean_8",
+  "upc_a",
+  "upc_e",
+  "code_128",
+  "code_39",
+  "code_93",
+  "codabar",
+  "itf",
+  "pdf417"
+];
+
 const state = {
   view: "overview",
   query: "",
@@ -44,6 +57,7 @@ const state = {
   scanner: {
     stream: null,
     detector: null,
+    reader: null,
     engine: "",
     running: false,
     lastValue: "",
@@ -492,7 +506,7 @@ function renderNextActions() {
   if (store.books.length === 0) {
     actions.push({
       title: "Cadastre o primeiro livro",
-      body: "Use o formulario de desktop ou leia um QR no celular para iniciar pelo codigo.",
+      body: "Use o formulario de desktop ou leia o codigo de barras/ISBN no celular para iniciar pelo codigo.",
       action: "Cadastrar livro",
       modal: "book"
     });
@@ -615,7 +629,7 @@ function renderBooks() {
     : emptyState(
         store.books.length === 0 ? "Catalogo vazio" : "Nenhum livro encontrado",
         store.books.length === 0
-          ? "Cadastre livros manualmente no PC ou use o QR mobile para iniciar pelo codigo."
+          ? "Cadastre livros manualmente no PC ou use o leitor mobile para iniciar pelo codigo."
           : "Ajuste a busca ou limpe os filtros para ver outros livros.",
         `<button class="button primary" type="button" data-open-book>Cadastrar livro</button>`
       );
@@ -747,7 +761,7 @@ function renderScanResult(value) {
   if (!value) {
     byId("scanResult").innerHTML = emptyState(
       "Nenhum codigo lido",
-      "Aponte a camera para um QR ou digite o codigo manualmente."
+      "Aponte a camera para o codigo de barras/ISBN ou digite o codigo manualmente."
     );
     return;
   }
@@ -1105,46 +1119,117 @@ async function startScanner() {
     return;
   }
 
-  if (!("BarcodeDetector" in window) && typeof jsQR !== "function") {
-    renderScannerHint("Leitor automatico indisponivel neste navegador. Use o codigo manual.", "warning");
-    return;
-  }
-
   try {
-    if ("BarcodeDetector" in window) {
-      state.scanner.detector = new BarcodeDetector({ formats: ["qr_code"] });
+    const formats = await supportedBarcodeDetectorFormats();
+
+    if (formats.length > 0) {
+      state.scanner.detector = new BarcodeDetector({ formats });
       state.scanner.engine = "BarcodeDetector";
-    } else {
-      state.scanner.detector = null;
-      state.scanner.engine = "jsQR";
+      await startBarcodeDetectorScanner();
+      return;
     }
 
-    state.scanner.stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: "environment" },
-      audio: false
-    });
-    byId("qrVideo").srcObject = state.scanner.stream;
-    await byId("qrVideo").play();
-    state.scanner.running = true;
-    renderScannerHint(`Camera ativa via ${state.scanner.engine}. Aponte para o QR do livro.`, "success");
-    scanLoop();
+    if (hasZxing()) {
+      await startZxingScanner();
+      return;
+    }
+
+    renderScannerHint("Leitor de codigo de barras indisponivel neste navegador. Use o codigo manual.", "warning");
   } catch {
     renderScannerHint("Nao foi possivel abrir a camera. Verifique permissoes ou use o codigo manual.", "warning");
   }
 }
 
-function stopScanner() {
+function stopScanner(options = {}) {
   state.scanner.running = false;
+
+  if (state.scanner.reader) {
+    state.scanner.reader.reset();
+    state.scanner.reader = null;
+  }
 
   if (state.scanner.stream) {
     state.scanner.stream.getTracks().forEach((track) => track.stop());
     state.scanner.stream = null;
   }
 
-  byId("qrVideo").srcObject = null;
+  byId("barcodeVideo").srcObject = null;
   state.scanner.detector = null;
   state.scanner.engine = "";
-  renderScannerHint("Camera parada.", "");
+
+  if (!options.preserveHint) {
+    renderScannerHint("Camera parada.", "");
+  }
+}
+
+async function supportedBarcodeDetectorFormats() {
+  if (!("BarcodeDetector" in window)) {
+    return [];
+  }
+
+  try {
+    if (typeof BarcodeDetector.getSupportedFormats !== "function") {
+      return detectorBarcodeFormats;
+    }
+
+    const supported = await BarcodeDetector.getSupportedFormats();
+    return detectorBarcodeFormats.filter((format) => supported.includes(format));
+  } catch {
+    return [];
+  }
+}
+
+async function startBarcodeDetectorScanner() {
+  state.scanner.stream = await navigator.mediaDevices.getUserMedia({
+    video: { facingMode: "environment" },
+    audio: false
+  });
+
+  byId("barcodeVideo").srcObject = state.scanner.stream;
+  await byId("barcodeVideo").play();
+  state.scanner.running = true;
+  renderScannerHint("Camera ativa. Aponte para o codigo de barras/ISBN do livro.", "success");
+  scanLoop();
+}
+
+function hasZxing() {
+  return Boolean(window.ZXing?.BrowserMultiFormatReader);
+}
+
+async function startZxingScanner() {
+  const zxing = window.ZXing;
+  const hints = new Map();
+  const possibleFormats = [
+    zxing.BarcodeFormat.EAN_13,
+    zxing.BarcodeFormat.EAN_8,
+    zxing.BarcodeFormat.UPC_A,
+    zxing.BarcodeFormat.UPC_E,
+    zxing.BarcodeFormat.CODE_128,
+    zxing.BarcodeFormat.CODE_39,
+    zxing.BarcodeFormat.CODE_93,
+    zxing.BarcodeFormat.CODABAR,
+    zxing.BarcodeFormat.ITF,
+    zxing.BarcodeFormat.PDF_417
+  ].filter((format) => typeof format === "number");
+
+  hints.set(zxing.DecodeHintType.POSSIBLE_FORMATS, possibleFormats);
+  hints.set(zxing.DecodeHintType.TRY_HARDER, true);
+
+  state.scanner.reader = new zxing.BrowserMultiFormatReader(hints, 350);
+  state.scanner.engine = "ZXing";
+  state.scanner.running = true;
+
+  renderScannerHint("Camera ativa via ZXing. Aponte para o codigo de barras/ISBN do livro.", "success");
+
+  await state.scanner.reader.decodeFromVideoDevice(null, byId("barcodeVideo"), (result) => {
+    const value = result?.getText?.().trim() || "";
+
+    if (!value || !state.scanner.running) {
+      return;
+    }
+
+    handleScannedCode(value);
+  });
 }
 
 async function scanLoop() {
@@ -1153,15 +1238,10 @@ async function scanLoop() {
   }
 
   try {
-    const value = state.scanner.detector
-      ? await scanWithBarcodeDetector()
-      : scanWithJsQr();
+    const value = await scanWithBarcodeDetector();
 
     if (value) {
-      state.scanner.lastValue = value;
-      renderScanResult(value);
-      renderScannerHint(`Codigo lido: ${value}`, "success");
-      stopScanner();
+      handleScannedCode(value);
       return;
     }
   } catch {
@@ -1172,30 +1252,16 @@ async function scanLoop() {
 }
 
 async function scanWithBarcodeDetector() {
-  const codes = await state.scanner.detector.detect(byId("qrVideo"));
+  const codes = await state.scanner.detector.detect(byId("barcodeVideo"));
 
   return codes[0]?.rawValue?.trim() || "";
 }
 
-function scanWithJsQr() {
-  const video = byId("qrVideo");
-
-  if (!video.videoWidth || !video.videoHeight || typeof jsQR !== "function") {
-    return "";
-  }
-
-  const canvas = state.scanner.canvas;
-  const context = canvas.getContext("2d", { willReadFrequently: true });
-  canvas.width = video.videoWidth;
-  canvas.height = video.videoHeight;
-  context.drawImage(video, 0, 0, canvas.width, canvas.height);
-
-  const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
-  const code = jsQR(imageData.data, imageData.width, imageData.height, {
-    inversionAttempts: "dontInvert"
-  });
-
-  return code?.data?.trim() || "";
+function handleScannedCode(value) {
+  state.scanner.lastValue = value;
+  renderScanResult(value);
+  renderScannerHint(`Codigo lido: ${value}`, "success");
+  stopScanner({ preserveHint: true });
 }
 
 function exportData() {
@@ -1355,4 +1421,4 @@ function bindEvents() {
 
 bindEvents();
 render();
-renderScannerHint("Abra a camera em um celular compatvel ou use o codigo manual.", "");
+renderScannerHint("Abra a camera em um celular compativel ou use o codigo manual.", "");

@@ -20,7 +20,7 @@
       <nav class="nav" aria-label="Navegacao principal">
         <button class="nav-item is-active" type="button" data-view="overview">Resumo</button>
         <button class="nav-item" type="button" data-view="catalog">Catalogo</button>
-        <button class="nav-item" type="button" data-view="scanner">QR mobile</button>
+        <button class="nav-item" type="button" data-view="scanner">Codigo de barras</button>
         <button class="nav-item" type="button" data-view="loans">Emprestimos</button>
         <button class="nav-item" type="button" data-view="wishlist">Wishlist</button>
         <button class="nav-item" type="button" data-view="stacks">Pilhas</button>
@@ -96,13 +96,13 @@
       <section id="scanner" class="view">
         <div class="section-heading">
           <div>
-            <h3>Leitor de QR code</h3>
-            <p>Use no celular para localizar um livro pelo codigo ou iniciar o cadastro quando ele ainda nao existir.</p>
+            <h3>Leitor de codigo de barras</h3>
+            <p>Use no celular para ler o ISBN/EAN do livro, localizar no catalogo ou iniciar um cadastro.</p>
           </div>
         </div>
         <div class="scanner-layout">
           <section class="scanner-card">
-            <video id="qrVideo" playsinline muted></video>
+            <video id="barcodeVideo" playsinline muted></video>
             <div id="scannerState" class="scanner-state">Camera ainda nao iniciada.</div>
             <div class="actions">
               <button class="button primary" type="button" id="startScanner">Abrir camera</button>
@@ -113,7 +113,7 @@
             <div class="panel-heading">
               <h3>Fallback manual</h3>
             </div>
-            <p class="muted">Se o navegador nao permitir camera ou a leitura automatica falhar, digite o codigo impresso no QR.</p>
+            <p class="muted">Se o navegador nao permitir camera ou a leitura automatica falhar, digite o ISBN/EAN impresso no livro.</p>
             <form id="manualCodeForm" class="inline-form">
               <label class="field" for="manualCode">
                 <span>Codigo do livro</span>
@@ -181,7 +181,7 @@
           <input name="author" autocomplete="off">
         </label>
         <label class="field">
-          <span>Codigo / QR</span>
+          <span>Codigo / ISBN</span>
           <div class="input-action">
             <input name="code" autocomplete="off" placeholder="ISBN ou codigo interno">
             <button class="button secondary compact" type="button" id="lookupBookCode">Buscar ISBN</button>
@@ -357,7 +357,7 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

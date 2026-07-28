@@ -56,8 +56,8 @@ Fluxos disponiveis:
 - wishlist editavel
 - pilhas fisicas configuraveis
 - controle simples de emprestimos
-- leitura de QR code no mobile quando o navegador suporta camera e
-  `BarcodeDetector`, com fallback manual por codigo
+- leitura de codigo de barras/ISBN no mobile com `BarcodeDetector` ou ZXing,
+  com fallback manual por codigo
 
 Para testar localmente:
 
