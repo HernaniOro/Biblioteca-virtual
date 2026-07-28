@@ -270,6 +270,18 @@ textarea {
   gap: 8px;
 }
 
+.lookup-status {
+  min-height: 20px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.lookup-status a {
+  color: var(--primary);
+  font-weight: 800;
+}
+
 textarea {
   resize: vertical;
 }

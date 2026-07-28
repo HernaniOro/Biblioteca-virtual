@@ -177,9 +177,10 @@ async function lookupBookByCode() {
   const form = byId("bookForm");
   const code = form.elements.code.value.trim();
   const isbn = cleanIsbn(code);
+  const status = byId("lookupStatus");
 
   if (!isLikelyIsbn(isbn)) {
-    showToast("Use um ISBN-10 ou ISBN-13 para buscar informacoes automaticamente.");
+    status.textContent = "Use um ISBN-10 ou ISBN-13 para buscar informacoes automaticamente.";
     return;
   }
 
@@ -187,43 +188,134 @@ async function lookupBookByCode() {
   const originalLabel = button.textContent;
   button.disabled = true;
   button.textContent = "Buscando...";
+  status.textContent = "Consultando bases publicas...";
 
   try {
-    const bookResponse = await fetch(`https://openlibrary.org/isbn/${isbn}.json`);
+    const metadata = await lookupBookMetadata(isbn);
 
-    if (!bookResponse.ok) {
-      showToast("ISBN nao encontrado em base publica. Voce pode preencher manualmente.");
+    if (!metadata) {
+      status.innerHTML = `
+        ISBN nao encontrado nas bases automaticas disponiveis.
+        <a href="https://www.google.com/search?q=${encodeURIComponent(isbn + " livro")}" target="_blank" rel="noreferrer">Pesquisar na web</a>
+      `;
+      showToast("ISBN nao encontrado automaticamente. Voce pode preencher manualmente.");
       return;
     }
 
-    const book = await bookResponse.json();
-    const authorNames = await lookupAuthors(book.authors || []);
-
-    if (!form.elements.title.value && book.title) {
-      form.elements.title.value = book.title;
+    if (!form.elements.title.value && metadata.title) {
+      form.elements.title.value = metadata.title;
     }
 
-    if (!form.elements.author.value && authorNames.length) {
-      form.elements.author.value = authorNames.join(", ");
+    if (!form.elements.author.value && metadata.authors.length) {
+      form.elements.author.value = metadata.authors.join(", ");
     }
 
     const notes = [
-      book.publish_date ? `Publicacao: ${book.publish_date}` : "",
-      book.number_of_pages ? `Paginas: ${book.number_of_pages}` : "",
-      book.publishers?.length ? `Editora: ${book.publishers.join(", ")}` : ""
+      metadata.publishedDate ? `Publicacao: ${metadata.publishedDate}` : "",
+      metadata.pageCount ? `Paginas: ${metadata.pageCount}` : "",
+      metadata.publishers.length ? `Editora: ${metadata.publishers.join(", ")}` : "",
+      metadata.source ? `Fonte: ${metadata.source}` : ""
     ].filter(Boolean);
 
     if (!form.elements.notes.value && notes.length) {
       form.elements.notes.value = notes.join("\n");
     }
 
+    status.textContent = `Informacoes preenchidas via ${metadata.source}.`;
     showToast("Informacoes encontradas e preenchidas.");
   } catch {
-    showToast("Nao foi possivel consultar agora. Preencha manualmente ou tente depois.");
+    status.textContent = "Nao foi possivel consultar agora. Preencha manualmente ou tente depois.";
+    showToast("Consulta indisponivel no momento.");
   } finally {
     button.disabled = false;
     button.textContent = originalLabel;
   }
+}
+
+async function lookupBookMetadata(isbn) {
+  const openLibrary = await lookupOpenLibraryByIsbn(isbn);
+
+  if (openLibrary) {
+    return openLibrary;
+  }
+
+  const openLibrarySearch = await lookupOpenLibrarySearch(isbn);
+
+  if (openLibrarySearch) {
+    return openLibrarySearch;
+  }
+
+  return lookupGoogleBooks(isbn);
+}
+
+async function lookupOpenLibraryByIsbn(isbn) {
+  const bookResponse = await fetch(`https://openlibrary.org/isbn/${isbn}.json`);
+
+  if (!bookResponse.ok) {
+    return null;
+  }
+
+  const book = await bookResponse.json();
+  const authors = await lookupAuthors(book.authors || []);
+
+  return {
+    title: book.title || "",
+    authors,
+    publishedDate: book.publish_date || "",
+    pageCount: book.number_of_pages || "",
+    publishers: book.publishers || [],
+    source: "Open Library"
+  };
+}
+
+async function lookupOpenLibrarySearch(isbn) {
+  const response = await fetch(`https://openlibrary.org/search.json?isbn=${isbn}`);
+
+  if (!response.ok) {
+    return null;
+  }
+
+  const result = await response.json();
+  const book = result.docs?.[0];
+
+  if (!book) {
+    return null;
+  }
+
+  return {
+    title: book.title || "",
+    authors: book.author_name || [],
+    publishedDate: book.first_publish_year ? String(book.first_publish_year) : "",
+    pageCount: "",
+    publishers: book.publisher ? book.publisher.slice(0, 3) : [],
+    source: "Open Library"
+  };
+}
+
+async function lookupGoogleBooks(isbn) {
+  const response = await fetch(
+    `https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn}`
+  );
+
+  if (!response.ok) {
+    return null;
+  }
+
+  const result = await response.json();
+  const volume = result.items?.[0]?.volumeInfo;
+
+  if (!volume) {
+    return null;
+  }
+
+  return {
+    title: volume.title || "",
+    authors: volume.authors || [],
+    publishedDate: volume.publishedDate || "",
+    pageCount: volume.pageCount || "",
+    publishers: volume.publisher ? [volume.publisher] : [],
+    source: "Google Books"
+  };
 }
 
 async function lookupAuthors(authors) {
@@ -609,6 +701,7 @@ function openBookDialog(book = null, code = "") {
   const form = byId("bookForm");
   form.reset();
   byId("newStackFields").hidden = true;
+  byId("lookupStatus").textContent = "";
   byId("bookDialogTitle").textContent = book ? "Editar livro" : "Cadastrar livro";
   form.elements.id.value = book?.id || "";
   form.elements.title.value = book?.title || "";
