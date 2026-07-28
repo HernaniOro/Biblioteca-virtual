@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - hernani/tsg-97-bootstrap-da-biblioteca-virtual-com-flutter-no-mobile-e-8036
   workflow_dispatch:
 
 permissions:
@@ -28,8 +27,6 @@ jobs:
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
-        with:
-          enablement: true
 
       - name: Upload web artifact
         uses: actions/upload-pages-artifact@v3
