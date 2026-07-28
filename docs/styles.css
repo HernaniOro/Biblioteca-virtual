@@ -282,6 +282,30 @@ textarea {
   font-weight: 800;
 }
 
+.lookup-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.lookup-links p {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--muted);
+}
+
+.lookup-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  border: 1px solid #cfe0dc;
+  border-radius: 999px;
+  padding: 0 10px;
+  background: #f4faf8;
+  text-decoration: none;
+}
+
 textarea {
   resize: vertical;
 }

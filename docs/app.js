@@ -28,6 +28,14 @@ const statusLabels = {
   returned: "Devolvido"
 };
 
+const lookupSources = [
+  "Open Library ISBN",
+  "Open Library busca",
+  "Google Books",
+  "Crossref",
+  "Internet Archive"
+];
+
 const state = {
   view: "overview",
   query: "",
@@ -173,6 +181,34 @@ function showToast(message) {
   window.setTimeout(() => toast.classList.remove("is-visible"), 2600);
 }
 
+function buildBookSearchLinks(isbn) {
+  const query = encodeURIComponent(`${isbn} livro`);
+
+  return [
+    ["Google", `https://www.google.com/search?q=${query}`],
+    ["Google Books", `https://www.google.com/search?tbm=bks&q=${encodeURIComponent(isbn)}`],
+    ["Open Library", `https://openlibrary.org/search?isbn=${encodeURIComponent(isbn)}`],
+    ["Internet Archive", `https://archive.org/search?query=isbn%3A${encodeURIComponent(isbn)}`],
+    ["WorldCat", `https://search.worldcat.org/search?q=bn%3A${encodeURIComponent(isbn)}`],
+    ["ISBN Search", `https://www.isbnsearch.org/isbn/${encodeURIComponent(isbn)}`],
+    ["Amazon BR", `https://www.amazon.com.br/s?k=${encodeURIComponent(isbn)}`],
+    ["Estante Virtual", `https://www.estantevirtual.com.br/busca?q=${encodeURIComponent(isbn)}`]
+  ];
+}
+
+function renderLookupLinks(isbn) {
+  return `
+    <div class="lookup-links">
+      <p>Nao achei automaticamente. Tente abrir uma busca direta:</p>
+      ${buildBookSearchLinks(isbn)
+        .map(([label, url]) => `
+          <a href="${url}" target="_blank" rel="noreferrer">${label}</a>
+        `)
+        .join("")}
+    </div>
+  `;
+}
+
 async function lookupBookByCode() {
   const form = byId("bookForm");
   const code = form.elements.code.value.trim();
@@ -188,16 +224,13 @@ async function lookupBookByCode() {
   const originalLabel = button.textContent;
   button.disabled = true;
   button.textContent = "Buscando...";
-  status.textContent = "Consultando bases publicas...";
+  status.textContent = `Consultando: ${lookupSources.join(", ")}...`;
 
   try {
     const metadata = await lookupBookMetadata(isbn);
 
     if (!metadata) {
-      status.innerHTML = `
-        ISBN nao encontrado nas bases automaticas disponiveis.
-        <a href="https://www.google.com/search?q=${encodeURIComponent(isbn + " livro")}" target="_blank" rel="noreferrer">Pesquisar na web</a>
-      `;
+      status.innerHTML = renderLookupLinks(isbn);
       showToast("ISBN nao encontrado automaticamente. Voce pode preencher manualmente.");
       return;
     }
@@ -233,19 +266,23 @@ async function lookupBookByCode() {
 }
 
 async function lookupBookMetadata(isbn) {
-  const openLibrary = await lookupOpenLibraryByIsbn(isbn);
+  const lookups = [
+    lookupOpenLibraryByIsbn,
+    lookupOpenLibrarySearch,
+    lookupGoogleBooks,
+    lookupCrossref,
+    lookupInternetArchive
+  ];
 
-  if (openLibrary) {
-    return openLibrary;
+  for (const lookup of lookups) {
+    const result = await lookup(isbn);
+
+    if (result?.title) {
+      return result;
+    }
   }
 
-  const openLibrarySearch = await lookupOpenLibrarySearch(isbn);
-
-  if (openLibrarySearch) {
-    return openLibrarySearch;
-  }
-
-  return lookupGoogleBooks(isbn);
+  return null;
 }
 
 async function lookupOpenLibraryByIsbn(isbn) {
@@ -315,6 +352,68 @@ async function lookupGoogleBooks(isbn) {
     pageCount: volume.pageCount || "",
     publishers: volume.publisher ? [volume.publisher] : [],
     source: "Google Books"
+  };
+}
+
+async function lookupCrossref(isbn) {
+  const response = await fetch(
+    `https://api.crossref.org/works?filter=isbn:${isbn}&rows=1`
+  );
+
+  if (!response.ok) {
+    return null;
+  }
+
+  const result = await response.json();
+  const item = result.message?.items?.[0];
+
+  if (!item) {
+    return null;
+  }
+
+  const authors = (item.author || [])
+    .map((author) => [author.given, author.family].filter(Boolean).join(" "))
+    .filter(Boolean);
+  const publishedParts =
+    item.published?.["date-parts"]?.[0] ||
+    item["published-print"]?.["date-parts"]?.[0] ||
+    item["published-online"]?.["date-parts"]?.[0] ||
+    [];
+
+  return {
+    title: item.title?.[0] || "",
+    authors,
+    publishedDate: publishedParts.length ? publishedParts.join("-") : "",
+    pageCount: "",
+    publishers: item.publisher ? [item.publisher] : [],
+    source: "Crossref"
+  };
+}
+
+async function lookupInternetArchive(isbn) {
+  const query = encodeURIComponent(`isbn:${isbn}`);
+  const response = await fetch(
+    `https://archive.org/advancedsearch.php?q=${query}&fl[]=title&fl[]=creator&fl[]=publisher&fl[]=date&rows=1&output=json`
+  );
+
+  if (!response.ok) {
+    return null;
+  }
+
+  const result = await response.json();
+  const item = result.response?.docs?.[0];
+
+  if (!item) {
+    return null;
+  }
+
+  return {
+    title: item.title || "",
+    authors: Array.isArray(item.creator) ? item.creator : [item.creator].filter(Boolean),
+    publishedDate: item.date || "",
+    pageCount: "",
+    publishers: Array.isArray(item.publisher) ? item.publisher : [item.publisher].filter(Boolean),
+    source: "Internet Archive"
   };
 }
 
