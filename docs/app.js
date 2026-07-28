@@ -243,35 +243,7 @@ async function lookupBookByCode() {
   status.textContent = `Consultando: ${lookupSources.join(", ")}...`;
 
   try {
-    const metadata = await lookupBookMetadata(isbn);
-
-    if (!metadata) {
-      status.innerHTML = renderLookupLinks(isbn);
-      showToast("ISBN nao encontrado automaticamente. Voce pode preencher manualmente.");
-      return;
-    }
-
-    if (!form.elements.title.value && metadata.title) {
-      form.elements.title.value = metadata.title;
-    }
-
-    if (!form.elements.author.value && metadata.authors.length) {
-      form.elements.author.value = metadata.authors.join(", ");
-    }
-
-    const notes = [
-      metadata.publishedDate ? `Publicacao: ${metadata.publishedDate}` : "",
-      metadata.pageCount ? `Paginas: ${metadata.pageCount}` : "",
-      metadata.publishers.length ? `Editora: ${metadata.publishers.join(", ")}` : "",
-      metadata.source ? `Fonte: ${metadata.source}` : ""
-    ].filter(Boolean);
-
-    if (!form.elements.notes.value && notes.length) {
-      form.elements.notes.value = notes.join("\n");
-    }
-
-    status.textContent = `Informacoes preenchidas via ${metadata.source}.`;
-    showToast("Informacoes encontradas e preenchidas.");
+    await lookupAndFillBookForm(isbn, { emptyMessage: "ISBN nao encontrado automaticamente. Voce pode preencher manualmente." });
   } catch {
     status.textContent = "Nao foi possivel consultar agora. Preencha manualmente ou tente depois.";
     showToast("Consulta indisponivel no momento.");
@@ -279,6 +251,41 @@ async function lookupBookByCode() {
     button.disabled = false;
     button.textContent = originalLabel;
   }
+}
+
+async function lookupAndFillBookForm(isbn, options = {}) {
+  const form = byId("bookForm");
+  const status = byId("lookupStatus");
+  const metadata = await lookupBookMetadata(isbn);
+
+  if (!metadata) {
+    status.innerHTML = renderLookupLinks(isbn);
+    showToast(options.emptyMessage || "ISBN nao encontrado automaticamente. Voce pode preencher manualmente.");
+    return false;
+  }
+
+  if (!form.elements.title.value && metadata.title) {
+    form.elements.title.value = metadata.title;
+  }
+
+  if (!form.elements.author.value && metadata.authors.length) {
+    form.elements.author.value = metadata.authors.join(", ");
+  }
+
+  const notes = [
+    metadata.publishedDate ? `Publicacao: ${metadata.publishedDate}` : "",
+    metadata.pageCount ? `Paginas: ${metadata.pageCount}` : "",
+    metadata.publishers.length ? `Editora: ${metadata.publishers.join(", ")}` : "",
+    metadata.source ? `Fonte: ${metadata.source}` : ""
+  ].filter(Boolean);
+
+  if (!form.elements.notes.value && notes.length) {
+    form.elements.notes.value = notes.join("\n");
+  }
+
+  status.textContent = `Informacoes preenchidas via ${metadata.source}.`;
+  showToast(options.successMessage || "Informacoes encontradas e preenchidas.");
+  return true;
 }
 
 async function lookupBookMetadata(isbn) {
@@ -767,6 +774,8 @@ function renderScanResult(value) {
   }
 
   const book = store.books.find((item) => normalize(item.code) === normalize(value));
+  const isbn = cleanIsbn(value);
+  const canLookup = isLikelyIsbn(isbn);
 
   byId("scanResult").innerHTML = book
     ? `
@@ -781,8 +790,10 @@ function renderScanResult(value) {
       <article class="scan-match">
         <span class="status reserved">Novo codigo</span>
         <h4>${escapeHtml(value)}</h4>
-        <p>Esse codigo ainda nao existe no catalogo.</p>
-        <button class="button primary compact" type="button" data-new-book-code="${escapeHtml(value)}">Cadastrar livro com este codigo</button>
+        <p>${canLookup ? "Esse ISBN ainda nao existe no catalogo. Abra o cadastro para buscar e preencher automaticamente." : "Esse codigo ainda nao existe no catalogo."}</p>
+        <button class="button primary compact" type="button" data-new-book-code="${escapeHtml(value)}" data-auto-lookup="${canLookup ? "true" : "false"}">
+          ${canLookup ? "Buscar e cadastrar livro" : "Cadastrar livro com este codigo"}
+        </button>
       </article>
     `;
 }
@@ -834,6 +845,29 @@ function openBookDialog(book = null, code = "") {
   form.elements.tags.value = (book?.tags || []).join(", ");
   form.elements.notes.value = book?.notes || "";
   openDialog("bookDialog");
+}
+
+async function openBookDialogFromCode(code, shouldLookup = false) {
+  openBookDialog(null, code);
+
+  const isbn = cleanIsbn(code);
+  const status = byId("lookupStatus");
+
+  if (!shouldLookup || !isLikelyIsbn(isbn)) {
+    return;
+  }
+
+  status.textContent = `Codigo lido. Consultando: ${lookupSources.join(", ")}...`;
+
+  try {
+    await lookupAndFillBookForm(isbn, {
+      successMessage: "Livro encontrado pelo codigo de barras e preenchido.",
+      emptyMessage: "Nao encontrei esse ISBN automaticamente. O codigo ja ficou no cadastro para preencher manualmente."
+    });
+  } catch {
+    status.textContent = "Nao foi possivel consultar agora. O codigo ja ficou no cadastro para preencher manualmente.";
+    showToast("Consulta indisponivel no momento.");
+  }
 }
 
 function openWishlistDialog(item = null) {
@@ -1262,6 +1296,12 @@ function handleScannedCode(value) {
   renderScanResult(value);
   renderScannerHint(`Codigo lido: ${value}`, "success");
   stopScanner({ preserveHint: true });
+
+  const book = store.books.find((item) => normalize(item.code) === normalize(value));
+
+  if (!book && isLikelyIsbn(cleanIsbn(value))) {
+    openBookDialogFromCode(value, true);
+  }
 }
 
 function exportData() {
@@ -1365,7 +1405,7 @@ function bindEvents() {
     }
 
     if (target.dataset.newBookCode) {
-      openBookDialog(null, target.dataset.newBookCode);
+      openBookDialogFromCode(target.dataset.newBookCode, target.dataset.autoLookup === "true");
     }
 
     if (target.dataset.actionView) {
@@ -1409,8 +1449,7 @@ function bindEvents() {
       return;
     }
 
-    state.scanner.lastValue = value;
-    renderScanResult(value);
+    handleScannedCode(value);
   });
 
   byId("startScanner").addEventListener("click", startScanner);
