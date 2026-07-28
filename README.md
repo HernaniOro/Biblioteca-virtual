@@ -43,6 +43,17 @@ flutter create --platforms=android,ios,web .
 
 O codigo de produto esta em `lib/` e pode ser preservado ao gerar os runners.
 
+## Preview web
+
+A pasta `docs/` contem uma versao web estatica e navegavel para publicacao
+imediata no GitHub Pages enquanto o app Flutter evolui.
+
+Para testar localmente:
+
+```sh
+python3 -m http.server 8080 --directory docs
+```
+
 ## Testes
 
 ```sh

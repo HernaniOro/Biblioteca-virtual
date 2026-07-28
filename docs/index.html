@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Biblioteca Virtual da Tissage">
+  <title>Biblioteca Virtual</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <p class="eyebrow">Tissage</p>
+      <h1>Biblioteca Virtual</h1>
+    </div>
+    <nav aria-label="Secoes da biblioteca">
+      <button class="tab is-active" type="button" data-view="overview">Resumo</button>
+      <button class="tab" type="button" data-view="catalog">Catalogo</button>
+      <button class="tab" type="button" data-view="stacks">Pilhas</button>
+      <button class="tab" type="button" data-view="loans">Emprestimos</button>
+      <button class="tab" type="button" data-view="wishlist">Wishlist</button>
+    </nav>
+  </header>
+
+  <main>
+    <section class="toolbar" aria-label="Filtros">
+      <label for="search">Buscar</label>
+      <input id="search" type="search" placeholder="Titulo, autor, pilha, tag ou pessoa">
+      <select id="stackFilter" aria-label="Filtrar por pilha">
+        <option value="">Todas as pilhas</option>
+      </select>
+      <select id="availabilityFilter" aria-label="Filtrar por disponibilidade">
+        <option value="">Todos os status</option>
+        <option value="available">Disponiveis</option>
+        <option value="loaned">Emprestados</option>
+      </select>
+    </section>
+
+    <section id="overview" class="view is-active" aria-labelledby="overview-title">
+      <div class="section-heading">
+        <h2 id="overview-title">Resumo operacional</h2>
+        <p>Base navegavel para catalogo, pilhas fisicas, controle de emprestimos e wishlist.</p>
+      </div>
+      <div id="metrics" class="metrics" aria-live="polite"></div>
+    </section>
+
+    <section id="catalog" class="view" aria-labelledby="catalog-title">
+      <div class="section-heading">
+        <h2 id="catalog-title">Catalogo de livros</h2>
+        <p>Tags sao independentes da localizacao fisica por pilhas.</p>
+      </div>
+      <div id="books" class="grid"></div>
+    </section>
+
+    <section id="stacks" class="view" aria-labelledby="stacks-title">
+      <div class="section-heading">
+        <h2 id="stacks-title">Pilhas fisicas</h2>
+        <p>Organizacao preparada para sugerir a melhor pilha por IA no futuro.</p>
+      </div>
+      <div id="stacksList" class="grid"></div>
+    </section>
+
+    <section id="loans" class="view" aria-labelledby="loans-title">
+      <div class="section-heading">
+        <h2 id="loans-title">Emprestimos</h2>
+        <p>Controle para pessoas internas da Tissage e contatos externos.</p>
+      </div>
+      <div id="loansList" class="table-wrap"></div>
+    </section>
+
+    <section id="wishlist" class="view" aria-labelledby="wishlist-title">
+      <div class="section-heading">
+        <h2 id="wishlist-title">Wishlist</h2>
+        <p>Fila inicial de livros desejados para proximas aquisicoes.</p>
+      </div>
+      <div id="wishlistList" class="grid"></div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
